@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>IRON LOG v2</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+:root{
+  --bg:#0a0a0a;
+  --card:#181818;
+  --border:#2a2a2a;
+  --accent:#e8ff47;
+  --text:#f0f0f0;
+  --muted:#777;
+  --mono:'DM Mono';
+  --display:'Bebas Neue';
+  --body:'DM Sans';
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--body);
+}
+
+/* HEADER */
+header{
+  display:flex;
+  justify-content:space-between;
+  padding:16px 20px;
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;background:var(--bg);
+}
+
+.logo{
+  font-family:var(--display);
+  font-size:2rem;
+  color:var(--accent);
+}
+
+nav button{
+  background:none;
+  border:1px solid transparent;
+  color:var(--muted);
+  font-family:var(--mono);
+  font-size:.7rem;
+  padding:8px 10px;
+  cursor:pointer;
+}
+nav button.active{color:var(--accent);border-color:var(--accent);}
+
+/* LAYOUT */
+.view{display:none;padding:20px;max-width:900px;margin:auto;}
+.view.active{display:block;}
+
+.title{font-family:var(--display);font-size:2rem;margin-bottom:10px;}
+.sub{font-family:var(--mono);font-size:.7rem;color:var(--muted);margin-bottom:20px;}
+
+/* CARDS */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:12px;
+  border-radius:10px;
+  margin-bottom:10px;
+}
+
+/* INPUTS */
+input,select{
+  background:var(--card);
+  border:1px solid var(--border);
+  color:var(--text);
+  padding:10px;
+  border-radius:6px;
+  font-family:var(--mono);
+}
+
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+
+.btn{
+  padding:10px 12px;
+  border-radius:6px;
+  border:1px solid var(--border);
+  background:none;
+  color:var(--text);
+  font-family:var(--mono);
+  cursor:pointer;
+}
+
+.btn-accent{
+  background:var(--accent);
+  color:#000;
+  border-color:var(--accent);
+}
+
+.small{font-size:.7rem;color:var(--muted);}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">IRON<span style="color:white">LOG</span></div>
+  <nav>
+    <button class="active" onclick="show('log',this)">Log</button>
+    <button onclick="show('history',this)">History</button>
+    <button onclick="show('progress',this)">Progress</button>
+  </nav>
+</header>
+
+<!-- LOG -->
+<div id="log" class="view active">
+  <div class="title">WORKOUT</div>
+  <div class="sub">Log sets + track PRs automatically</div>
+
+  <input type="date" id="date">
+
+  <div class="row">
+    <input id="ex" placeholder="Exercise">
+    <input id="w" type="number" placeholder="Weight">
+    <input id="r" type="number" placeholder="Reps">
+    <button class="btn btn-accent" onclick="addSet()">Add</button>
+  </div>
+
+  <div id="sets"></div>
+
+  <button class="btn btn-accent" onclick="save()">Save Workout</button>
+</div>
+
+<!-- HISTORY -->
+<div id="history" class="view">
+  <div class="title">HISTORY</div>
+  <div id="historyBox"></div>
+</div>
+
+<!-- PROGRESS -->
+<div id="progress" class="view">
+  <div class="title">PROGRESS</div>
+
+  <select id="exerciseSelect" onchange="renderChart()"></select>
+
+  <div class="card">
+    <canvas id="chart"></canvas>
+  </div>
+
+  <div id="prBox"></div>
+</div>
+
+<script>
+
+let sessions = JSON.parse(localStorage.getItem("ironlog_v2") || "[]");
+let current = [];
+
+document.getElementById("date").value = new Date().toISOString().split("T")[0];
+
+function show(id,btn){
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+
+  if(id==="history") renderHistory();
+  if(id==="progress") renderProgress();
+}
+
+/* LOGGING */
+function addSet(){
+  const ex=document.getElementById("ex").value;
+  const w=+document.getElementById("w").value;
+  const r=+document.getElementById("r").value;
+  if(!ex||!w||!r) return;
+
+  current.push({ex,w,r});
+  renderSets();
+}
+
+function renderSets(){
+  document.getElementById("sets").innerHTML =
+    current.map(s=>`<div class="card">${s.ex}: ${s.w}x${s.r}</div>`).join("");
+}
+
+function save(){
+  if(!current.length) return;
+
+  sessions.unshift({
+    date:document.getElementById("date").value,
+    sets:current
+  });
+
+  localStorage.setItem("ironlog_v2",JSON.stringify(sessions));
+  current=[];
+  renderSets();
+  alert("Saved");
+}
+
+/* HISTORY */
+function renderHistory(){
+  document.getElementById("historyBox").innerHTML =
+    sessions.map(s=>`
+      <div class="card">
+        <b>${s.date}</b><br>
+        ${s.sets.map(x=>`${x.ex}: ${x.w}x${x.r}`).join("<br>")}
+      </div>
+    `).join("");
+}
+
+/* PROGRESS */
+function renderProgress(){
+
+  let exs = [...new Set(sessions.flatMap(s=>s.sets.map(x=>x.ex)))];
+
+  document.getElementById("exerciseSelect").innerHTML =
+    exs.map(e=>`<option>${e}</option>`).join("");
+
+  renderChart();
+}
+
+let chart;
+
+function renderChart(){
+  let ex = document.getElementById("exerciseSelect").value;
+
+  let data = [];
+
+  sessions.slice().reverse().forEach(s=>{
+    s.sets.forEach(x=>{
+      if(x.ex===ex){
+        data.push({date:s.date,weight:x.w,reps:x.r});
+      }
+    });
+  });
+
+  let labels = data.map(d=>d.date);
+  let weights = data.map(d=>d.weight);
+
+  if(chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("chart"),{
+    type:"line",
+    data:{
+      labels,
+      datasets:[{
+        label:"Weight",
+        data:weights,
+        borderColor:"#e8ff47",
+        tension:.3
+      }]
+    }
+  });
+
+  renderPR(ex,data);
+}
+
+/* PR TRACKING */
+function renderPR(ex,data){
+
+  let prWeight = Math.max(...data.map(d=>d.weight));
+  let prReps = Math.max(...data.map(d=>d.reps));
+
+  document.getElementById("prBox").innerHTML = `
+    <div class="card">
+      <b>PRs — ${ex}</b><br><br>
+      🏋️ Max Weight: ${prWeight || 0}<br>
+      🔁 Max Reps: ${prReps || 0}
+    </div>
+  `;
+}
+
+</script>
+
+</body>
+</html>
